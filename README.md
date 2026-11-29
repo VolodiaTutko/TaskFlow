@@ -57,8 +57,15 @@ The password is never stored in Git. Set the full connection string locally:
 ```bash
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5433;Database=taskflow_db;Username=taskflow_user;Password=<POSTGRES_PASSWORD>" --project src/TaskFlow.Api
 ```
-
 In Production, pass it via the `ConnectionStrings__DefaultConnection` environment variable.
+
+-------------------------------------------------------------------------------------------------------------------------------------
+Set a signing key for JWT access tokens (at least 32 bytes, keep it secret):
+
+```bash
+dotnet user-secrets set "Jwt:SigningKey" "<random string, 32+ bytes>" --project src/TaskFlow.Api
+```
+In Production, pass it via the `Jwt__SigningKey` environment variable.
 
 ### 3. Run the API
 
@@ -80,6 +87,9 @@ dotnet test
 | `/health/ready` | Readiness: the API can reach PostgreSQL | All |
 | `/openapi/v1.json` | OpenAPI document | Development |
 | `/swagger` | Swagger UI | Development |
+| `POST /api/auth/register` | Register a new user | All |
+| `POST /api/auth/login` | Log in, returns a JWT access token | All |
+| `GET /api/auth/me` | Current user (requires `Authorization: Bearer <token>`) | All |
 
 ## Architecture
 

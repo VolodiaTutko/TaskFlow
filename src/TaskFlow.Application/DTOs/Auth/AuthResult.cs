@@ -9,13 +9,15 @@ public enum AuthError
     LockedOut
 }
 
+
 public sealed record AuthResult(
     bool Succeeded,
     AuthError Error,
-    IReadOnlyList<string> Messages)
+    IReadOnlyList<string> Messages,
+    AccessToken? Token = null)
 {
-    public static AuthResult Success() =>
-        new(true, AuthError.None, []);
+    public static AuthResult Success(AccessToken? token = null) =>
+        new(true, AuthError.None, [], token);
 
     public static AuthResult Failure(
         AuthError error, params string[] messages) =>

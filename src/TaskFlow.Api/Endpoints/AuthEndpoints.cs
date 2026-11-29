@@ -1,6 +1,8 @@
 ﻿using TaskFlow.Application.Abstractions.Authentification;
 using TaskFlow.Application.DTOs.Auth;
 using TaskFlow.Application.Validation;
+using System.Security.Claims;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace TaskFlow.Api.Endpoints;
 
@@ -44,10 +46,26 @@ public static class AuthEndpoints
             var result = await identityService.LoginAsync(
                 request, cancellationToken);
 
-            return result.Succeeded
-                ? Results.Ok()
-                : ToProblem(result);
+            if (!result.Succeeded)
+            {
+                return ToProblem(result);
+            }
+
+            var token = result.Token ?? throw new InvalidOperationException(
+                "Login succeeded without an access token.");
+
+            return Results.Ok(new LoginResponse(token.Value, token.ExpiresAt));
         });
+
+        group.MapGet("/me", (ClaimsPrincipal user) =>
+        {
+            var sub = user.FindFirstValue(JwtRegisteredClaimNames.Sub);
+            var email = user.FindFirstValue(JwtRegisteredClaimNames.Email);
+
+            return Guid.TryParse(sub, out var id) && email is not null
+                ? Results.Ok(new CurrentUserResponse(id, email))
+                : Results.Unauthorized();
+        }).RequireAuthorization();
 
         return app;
     }

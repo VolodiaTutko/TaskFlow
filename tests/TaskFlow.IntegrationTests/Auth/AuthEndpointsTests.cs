@@ -61,12 +61,17 @@ public sealed class AuthEndpointsTests
     }
 
     [Fact]
-    public async Task Login_ShouldReturn200_WhenSucceeded()
+    public async Task Login_ShouldReturn200WithToken_WhenSucceeded()
     {
+        var token = new AccessToken("test-token", DateTimeOffset.UtcNow.AddMinutes(15));
+
         var response = await PostAsync(
-            "/api/auth/login", ValidLogin, AuthResult.Success());
+            "/api/auth/login", ValidLogin, AuthResult.Success(token));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.Equal("test-token", body?.AccessToken);
     }
 
     [Fact]
