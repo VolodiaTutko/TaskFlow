@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TaskFlow.Application.Abstractions.Authentification;
+using TaskFlow.Infrastructure.Authentication;
 using TaskFlow.Infrastructure.Identity;
 using TaskFlow.Infrastructure.Persistence;
 
@@ -45,6 +46,9 @@ public static class DependencyInjection
         tags: ["ready"]);
 
         services.AddScoped<IIdentityService, IdentityService>();
+        services.AddSingleton(JwtOptions.FromConfiguration(configuration));
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
     }

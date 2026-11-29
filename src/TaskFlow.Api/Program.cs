@@ -1,11 +1,12 @@
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Serilog;
+using TaskFlow.Api.Authentication;
+using TaskFlow.Api.Endpoints;
+using TaskFlow.Api.ExceptionHandling;
+using TaskFlow.Api.Logging;
+using TaskFlow.Api.Middleware;
 using TaskFlow.Application;
 using TaskFlow.Infrastructure;
-using TaskFlow.Api.ExceptionHandling;
-using TaskFlow.Api.Middleware;
-using TaskFlow.Api.Logging;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using TaskFlow.Api.Endpoints;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,7 @@ builder.Services.AddSerilog((services, configuration) =>
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddJwtAuthentication();
 
 builder.Services.AddOpenApi();
 builder.Services.AddHealthChecks();
@@ -54,6 +56,9 @@ if (app.Environment.IsDevelopment())
 
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health", new HealthCheckOptions   // without outside services
 {

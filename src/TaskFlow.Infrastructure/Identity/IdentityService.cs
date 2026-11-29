@@ -5,7 +5,8 @@ using TaskFlow.Application.DTOs.Auth;
 namespace TaskFlow.Infrastructure.Identity;
 
 internal sealed class IdentityService(
-    UserManager<ApplicationUser> userManager) : IIdentityService
+    UserManager<ApplicationUser> userManager,
+    ITokenService tokenService) : IIdentityService
 {
     public async Task<AuthResult> RegisterAsync(
         RegisterRequest request, CancellationToken cancellationToken)
@@ -62,7 +63,11 @@ internal sealed class IdentityService(
         }
 
         await userManager.ResetAccessFailedCountAsync(user);
-        return AuthResult.Success();
+
+        var token = tokenService.CreateAccessToken(
+            user.Id, user.Email ?? request.Email);
+
+        return AuthResult.Success(token);
     }
 
     private static AuthResult InvalidCredentials() =>
