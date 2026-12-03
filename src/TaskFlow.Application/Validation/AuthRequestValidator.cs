@@ -51,4 +51,20 @@ public static class AuthRequestValidator
 
         return errors;
     }
+
+    public static Dictionary<string, string[]> Validate(RefreshTokenRequest request)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            errors["refreshToken"] = ["Refresh token is required."];
+        }
+        else if (request.RefreshToken.Length > 512)
+        {
+            errors["refreshToken"] = ["Refresh token is not valid."];
+        }
+
+        return errors;
+    }
 }
