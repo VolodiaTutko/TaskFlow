@@ -13,6 +13,7 @@ public sealed class TaskFlowDbContext
         : base(options)
     {
     }
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

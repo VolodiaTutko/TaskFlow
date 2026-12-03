@@ -66,12 +66,14 @@ public sealed class AuthEndpointsTests
         var token = new AccessToken("test-token", DateTimeOffset.UtcNow.AddMinutes(15));
 
         var response = await PostAsync(
-            "/api/auth/login", ValidLogin, AuthResult.Success(token));
+           "/api/auth/login", ValidLogin,
+           AuthResult.Success(token, "test-refresh-token"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.Equal("test-token", body?.AccessToken);
+        Assert.Equal("test-refresh-token", body?.RefreshToken);
     }
 
     [Fact]
@@ -105,6 +107,69 @@ public sealed class AuthEndpointsTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Refresh_ShouldReturn200WithNewTokens_WhenSucceeded()
+    {
+        var token = new AccessToken(
+            "new-access-token", DateTimeOffset.UtcNow.AddMinutes(15));
+
+        var response = await PostAsync(
+            "/api/auth/refresh",
+            new { refreshToken = "old-refresh-token" },
+            AuthResult.Success(token, "new-refresh-token"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.Equal("new-access-token", body?.AccessToken);
+        Assert.Equal("new-refresh-token", body?.RefreshToken);
+    }
+
+    [Fact]
+    public async Task Refresh_ShouldReturn401_WhenRefreshTokenIsInvalid()
+    {
+        var response = await PostAsync(
+            "/api/auth/refresh",
+            new { refreshToken = "bad-token" },
+            AuthResult.Failure(AuthError.InvalidRefreshToken, "invalid"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Refresh_ShouldReturn400_WhenRefreshTokenIsEmpty_BeforeCallingService()
+    {
+        // The fake would return success, so 400 proves the validator ran first.
+        var response = await PostAsync(
+            "/api/auth/refresh",
+            new { refreshToken = "" },
+            AuthResult.Success());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_ShouldReturn204_WhenRefreshTokenIsProvided()
+    {
+        var response = await PostAsync(
+            "/api/auth/logout",
+            new { refreshToken = "some-token" },
+            AuthResult.Success());
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_ShouldReturn400_WhenRefreshTokenIsEmpty()
+    {
+        var response = await PostAsync(
+            "/api/auth/logout",
+            new { refreshToken = "" },
+            AuthResult.Success());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static async Task<HttpResponseMessage> PostAsync(
         string url, object body, AuthResult serviceResult)
     {
@@ -132,5 +197,13 @@ public sealed class AuthEndpointsTests
         public Task<AuthResult> LoginAsync(
             LoginRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(result);
+
+        public Task<AuthResult> RefreshAsync(
+           string refreshToken, CancellationToken cancellationToken) =>
+           Task.FromResult(result);
+
+        public Task LogoutAsync(
+           string refreshToken, CancellationToken cancellationToken) =>
+           Task.CompletedTask;
     }
 }

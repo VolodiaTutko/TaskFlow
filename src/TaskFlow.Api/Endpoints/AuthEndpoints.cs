@@ -51,10 +51,7 @@ public static class AuthEndpoints
                 return ToProblem(result);
             }
 
-            var token = result.Token ?? throw new InvalidOperationException(
-                "Login succeeded without an access token.");
-
-            return Results.Ok(new LoginResponse(token.Value, token.ExpiresAt));
+            return Results.Ok(ToLoginResponse(result));
         });
 
         group.MapGet("/me", (ClaimsPrincipal user) =>
@@ -67,8 +64,46 @@ public static class AuthEndpoints
                 : Results.Unauthorized();
         }).RequireAuthorization();
 
+        group.MapPost("/refresh", async (
+            RefreshTokenRequest request,
+            IIdentityService identityService,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = AuthRequestValidator.Validate(request);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            var result = await identityService.RefreshAsync(
+                request.RefreshToken, cancellationToken);
+
+            return result.Succeeded
+                ? Results.Ok(ToLoginResponse(result))
+                : ToProblem(result);
+        });
+
+        group.MapPost("/logout", async (
+            RefreshTokenRequest request,
+            IIdentityService identityService,
+            CancellationToken cancellationToken) =>
+        {
+            var errors = AuthRequestValidator.Validate(request);
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            await identityService.LogoutAsync(
+                request.RefreshToken, cancellationToken);
+
+            return Results.NoContent();
+        });
+
         return app;
     }
+
+
 
     private static IResult ToProblem(AuthResult result) => result.Error switch
     {
@@ -78,6 +113,11 @@ public static class AuthEndpoints
             detail: result.Messages.FirstOrDefault()),
 
         AuthError.InvalidCredentials => Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "Unauthorized",
+            detail: result.Messages.FirstOrDefault()),
+
+        AuthError.InvalidRefreshToken => Results.Problem(
             statusCode: StatusCodes.Status401Unauthorized,
             title: "Unauthorized",
             detail: result.Messages.FirstOrDefault()),
@@ -95,4 +135,15 @@ public static class AuthEndpoints
 
         _ => Results.Problem()
     };
+
+    private static LoginResponse ToLoginResponse(AuthResult result)
+    {
+        var token = result.Token ?? throw new InvalidOperationException(
+            "Authentication succeeded without an access token.");
+
+        var refreshToken = result.RefreshToken ?? throw new InvalidOperationException(
+            "Authentication succeeded without a refresh token.");
+
+        return new LoginResponse(token.Value, token.ExpiresAt, refreshToken);
+    }
 }

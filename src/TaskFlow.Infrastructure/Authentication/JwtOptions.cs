@@ -12,6 +12,7 @@ public sealed class JwtOptions
     public required string Audience { get; init; }
     public required string SigningKey { get; init; }
     public required int AccessTokenMinutes { get; init; }
+    public required int RefreshTokenDays { get; init; }
 
     public static JwtOptions FromConfiguration(IConfiguration configuration)
     {
@@ -30,12 +31,19 @@ public sealed class JwtOptions
                 "Configuration value 'Jwt:AccessTokenMinutes' must be a positive integer.");
         }
 
+        if (!int.TryParse(section["RefreshTokenDays"], out var refreshDays) || refreshDays <= 0)
+        {
+            throw new InvalidOperationException(
+                "Configuration value 'Jwt:RefreshTokenDays' must be a positive integer.");
+        }
+
         return new JwtOptions
         {
             Issuer = Require(section, "Issuer"),
             Audience = Require(section, "Audience"),
             SigningKey = signingKey,
-            AccessTokenMinutes = minutes
+            AccessTokenMinutes = minutes,
+            RefreshTokenDays = refreshDays
         };
     }
 
